@@ -16,97 +16,100 @@ df1 = pd.merge(events, sessions, on="session_id", how="left")
 df2 = pd.merge(df1, users, on="user_id", how="left")
 df = pd.merge(df2, products, on="product_id", how="left")
 print(df)
-
-print(df.drop_duplicates())   #Drop Duplicates
 print("\n")
-print(df.isnull())            #check NULL values
-print(df.isnull().sum())      #Sum of NULL values 
+
+print("Before:", df.shape)
+df = df.drop_duplicates()     #Drop Duplicates
+print("After:",df.shape)   
+print("\n")
+
+print("Before:", df.shape)
+df = df.isnull()           #check NULL values
+print("After:",df.shape) 
+print("\n")
+
+df = df.isnull().sum()         #Sum of NULL values 
+print(df)
+print("\n")     
 
 # Create Column for Funnel Stage and Revenue
 df["funnel_stage"] = df["event_type"].map({
     "view":"awareness",
-    "add to cart":"consideration",
+    "add_to_cart":"consideration",
     "purchase":"conversion",
 })
 
 df["revenue"] = df["price"].where(df["event_type"] == "purchase", 0)
-print(df)
+print("Total Revenue of Purchase:",df)
 print("\n")
 
 ##FUNNEL ANALYSIS
 # Total users at each stage
 stage_user = df.groupby("event_type")["user_id"].nunique()
-print(stage_user)
+print("stage Users:",stage_user)
 print("\n")
 
 # Conversion Rates
-view_to_cart = stage_user["add_to_cart"]/stage_user["view"] 
-print(view_to_cart)
-print("\n")  
-cart_to_purchase = stage_user["purchase"]/stage_user["add_to_cart"]
-print(cart_to_purchase)
-print("\n")
-overall = stage_user["purchase"]/stage_user["view"]
-print(overall)
-print("\n")
+view_to_cart = (stage_user["add_to_cart"]/stage_user["view"]) * 100 
+print(f"Conversion Rate of view_to_cart is: {view_to_cart}\n")
+
+cart_to_purchase = (stage_user["purchase"]/stage_user["add_to_cart"]) * 100 
+print(f"Conversion Rate of cart_to_purchase is: {cart_to_purchase}\n")
+
+overall = (stage_user["purchase"]/stage_user["view"]) * 100 
+print(f"Conversion Rate of overall is:{overall}\n")
 
 # Break down funnel by device and traffic_source
 funnel_stage = df.groupby(["device", "traffic_source", "event_type"])["user_id"].nunique().unstack(fill_value=0)
 
-funnel_stage["view_to_cart"] = stage_user["add_to_cart"]/stage_user["view"]      
-funnel_stage["cart_to_purchase"] = stage_user["purchase"]/stage_user["add_to_cart"]
-funnel_stage["overall"] = stage_user["purchase"]/stage_user["view"]
-print(funnel_stage)
-print("\n")
+funnel_stage["view_to_cart"] = (funnel_stage["add_to_cart"]/funnel_stage["view"]) * 100    
+funnel_stage["cart_to_purchase"] = (funnel_stage["purchase"]/funnel_stage["add_to_cart"]) * 100
+funnel_stage["overall"] = (funnel_stage["purchase"]/funnel_stage["view"]) * 100
+print(f"funnel Stage: {funnel_stage}\n")
 
 ##REVENUE ANALYSIS
 # Total Revenue
-print(f"Total revenue is {df["revenue"].sum()}")
-print("\n")
+total_revenue = df["revenue"].sum()
+print(f"Total revenue is {total_revenue}\n")
 
 # Revenue breakdown by device, traffice_source, category
 revenue_device = df.groupby("device")["revenue"].sum().reset_index()
-print(revenue_device)
-print("\n")
+print(f"Revenue by device: {revenue_device}\n")
+
 revenue_trafficeSource = df.groupby("traffic_source")["revenue"].sum().reset_index()
-print(revenue_trafficeSource)
-print("\n")
+print(f"Revenue by trafficeSource: {revenue_trafficeSource}\n")
+
 revenue_category = df.groupby("category")["revenue"].sum().reset_index()
-print(revenue_category)
-print("\n")
+print(f"Revenue by revenue_category: {revenue_category}\n")
 
 # Top and Bottom performer
 # 1)by revenue ["device", "traffic_source"]
 revenue_segment = df.groupby(["device", "traffic_source"])["revenue"].sum().reset_index()
 top3_revenue = revenue_segment.nlargest(3,"revenue")
 bottom3_revenue = revenue_segment.nsmallest(3,"revenue")
-print(top3_revenue)
-print(bottom3_revenue)
-print("\n")
+print("top 3 segment\n",top3_revenue)
+print("bottom 3 segment\n",bottom3_revenue)
 
 # 2)by category
 categorys = df.groupby("category")["revenue"].sum().reset_index()
 top3_categorys = categorys.nlargest(3,"revenue")
 bottom3_categorys = categorys.nsmallest(3,"revenue")
-print(top3_categorys)
-print(bottom3_categorys)
-print("\n")
+print("top 3 segment\n",top3_categorys)
+print("bottom 3 segment\n",bottom3_categorys)
 
 ##PROBLEM IDENTIFICATION
 # Drop-off Stage
 stage_users = df.groupby("event_type")["user_id"].nunique()
 
-drop_view_cart = (stage_users["view"] - stage_users["add_to_cart"]) / stage_users["view"]
-print(drop_view_cart)
-print("\n")
-drop_cart_purchase = (stage_users["add_to_cart"] - stage_users["purchase"]) / stage_users["add_to_cart"]
-print(drop_cart_purchase)
-print("\n")
+drop_view_cart = ((stage_users["view"] - stage_users["add_to_cart"]) / stage_users["view"]) * 100
+print(f"drop off from view to cart is: {drop_view_cart}\n")
+
+drop_cart_purchase = ((stage_users["add_to_cart"] - stage_users["purchase"]) / stage_users["add_to_cart"]) * 100
+print(f"drop off from cart to purchase is: {drop_cart_purchase}\n")
 
 # Worst performing segment
 wrost_segment = funnel_stage.sort_values("overall").head(1)
-print(wrost_segment)
-print("\n")
+print("wrost segment\n",wrost_segment)
 
 ##Visualization
 # 1)funnel chart
