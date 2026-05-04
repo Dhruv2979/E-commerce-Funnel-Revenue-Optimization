@@ -6,10 +6,10 @@ import warnings
 warnings.filterwarnings('ignore')
 
 ##DATA PREPARATION
-events = pd.read_csv(r"C:\Users\DHRUV SHAH\E-commerce Funnel And Revenue\Events.csv")
-sessions = pd.read_csv(r"C:\Users\DHRUV SHAH\E-commerce Funnel And Revenue\Sessions.csv")
-users = pd.read_csv(r"C:\Users\DHRUV SHAH\E-commerce Funnel And Revenue\users.csv")
-products = pd.read_csv(r"C:\Users\DHRUV SHAH\E-commerce Funnel And Revenue\products.csv")
+events = pd.read_csv("Events.csv")
+sessions = pd.read_csv("Sessions.csv")
+users = pd.read_csv("users.csv")
+products = pd.read_csv("products.csv")
 
 # Merge csv files
 df1 = pd.merge(events, sessions, on="session_id", how="left")
@@ -23,13 +23,11 @@ df = df.drop_duplicates()     #Drop Duplicates
 print("After:",df.shape)   
 print("\n")
 
-print("Before:", df.shape)
-df = df.isnull()           #check NULL values
-print("After:",df.shape) 
-print("\n")
+print("NULL value Before:\n")
+print(df.isnull().sum())
 
-df = df.isnull().sum()         #Sum of NULL values 
-print(df)
+df["price"] = df["price"].fillna(0)      #Null handeling
+print(df["price"])
 print("\n")     
 
 # Create Column for Funnel Stage and Revenue
@@ -62,9 +60,9 @@ print(f"Conversion Rate of overall is:{overall}\n")
 # Break down funnel by device and traffic_source
 funnel_stage = df.groupby(["device", "traffic_source", "event_type"])["user_id"].nunique().unstack(fill_value=0)
 
-funnel_stage["view_to_cart"] = (funnel_stage["add_to_cart"]/funnel_stage["view"]) * 100    
-funnel_stage["cart_to_purchase"] = (funnel_stage["purchase"]/funnel_stage["add_to_cart"]) * 100
-funnel_stage["overall"] = (funnel_stage["purchase"]/funnel_stage["view"]) * 100
+funnel_stage["view_to_cart"] = np.where(funnel_stage["view"] != 0, (funnel_stage["add_to_cart"]/funnel_stage["view"]) * 100, 0)    
+funnel_stage["cart_to_purchase"] = np.where(funnel_stage["add_to_cart"] != 0, (funnel_stage["purchase"]/funnel_stage["add_to_cart"]) * 100, 0)
+funnel_stage["overall"] = np.where(funnel_stage["view"] != 0, (funnel_stage["purchase"]/funnel_stage["view"]) * 100, 0)
 print(f"funnel Stage: {funnel_stage}\n")
 
 ##REVENUE ANALYSIS
@@ -101,11 +99,21 @@ print("bottom 3 segment\n",bottom3_categorys)
 # Drop-off Stage
 stage_users = df.groupby("event_type")["user_id"].nunique()
 
-drop_view_cart = ((stage_users["view"] - stage_users["add_to_cart"]) / stage_users["view"]) * 100
-print(f"drop off from view to cart is: {drop_view_cart}\n")
+view_cart = ((stage_users["view"] - stage_users["add_to_cart"]) / stage_users["view"]) * 100
+print(f"drop off from view to cart is: {view_cart}\n")
 
-drop_cart_purchase = ((stage_users["add_to_cart"] - stage_users["purchase"]) / stage_users["add_to_cart"]) * 100
-print(f"drop off from cart to purchase is: {drop_cart_purchase}\n")
+cart_purchase = ((stage_users["add_to_cart"] - stage_users["purchase"]) / stage_users["add_to_cart"]) * 100
+print(f"drop off from cart to purchase is: {cart_purchase}\n")
+
+drop_value_store = {
+    "drop_view_cart":view_cart,
+    "drop_cart_purchase":cart_purchase
+}
+
+max_stage = max(drop_value_store, key=drop_value_store.get)
+max_value = drop_value_store[max_stage]
+print(f"Highest drop off stage: {max_stage}\n")
+print(f"Drop off value: {max_value}\n")
 
 # Worst performing segment
 wrost_segment = funnel_stage.sort_values("overall").head(1)
