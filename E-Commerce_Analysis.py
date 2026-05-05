@@ -13,7 +13,11 @@ products = pd.read_csv("products.csv")
 
 # Merge csv files
 df1 = pd.merge(events, sessions, on="session_id", how="left")
+print("After merging  events and session:\n", df1.shape)
+
 df2 = pd.merge(df1, users, on="user_id", how="left")
+print("After merging  df1 and users:\n", df2.shape)
+
 df = pd.merge(df2, products, on="product_id", how="left")
 print(df)
 print("\n")
@@ -23,19 +27,31 @@ df = df.drop_duplicates()     #Drop Duplicates
 print("After:",df.shape)   
 print("\n")
 
-print("NULL value Before:\n")
+# Null handeling
+print("NULL Before Cleaning:\n")
 print(df.isnull().sum())
+print("\n")
 
-df["price"] = df["price"].fillna(0)      #Null handeling
-print(df["price"])
+df = df.dropna(subset=["user_id", "event_type", "session_id"])
+
+df["price"] = df["price"].fillna(0)  
+df["device"] = df["device"].fillna("unknown")
+df["traffic_source"] = df["traffic_source"].fillna("unknown")
+df["category"] = df["category"].fillna("unknown")
+print("NULL After Cleaning:\n", df.isnull().sum())
 print("\n")     
 
 # Create Column for Funnel Stage and Revenue
-df["funnel_stage"] = df["event_type"].map({
+df["event_type"] = df["event_type"].str.strip().str.lower().str.replace(" ","_")
+
+# Mapping
+df["funnel_stage"] = df["event_type"].map({      
     "view":"awareness",
     "add_to_cart":"consideration",
     "purchase":"conversion",
 })
+
+print("Check mapping:", df[["event_type", "funnel_stage"]].drop_duplicates())  # Validate
 
 df["revenue"] = df["price"].where(df["event_type"] == "purchase", 0)
 print("Total Revenue of Purchase:",df)
